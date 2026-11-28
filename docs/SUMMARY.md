@@ -15,6 +15,7 @@
 * [Exploit walkthrough: stack smash to ret2shellcode](exploit-walkthrough.md)
 * [NX: what it stops, and the ROP constraint](nx-and-rop.md)
 * [Fuzzing notes: libFuzzer versus AFL++](fuzzing-notes.md)
+* [libFuzzer vs AFL++: a controlled comparison](fuzzer-comparison.md)
 
 ## Defense
 

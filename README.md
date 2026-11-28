@@ -130,7 +130,8 @@ fixed build proves the repair.
 The `docs/` tree is published as a GitBook (`.gitbook.yaml` and
 `docs/SUMMARY.md`). Start with `docs/00-overview.md` for the full narrative and
 `docs/threat-model.md` for the attack surface. `docs/fuzzing-notes.md` explains
-why AFL++ found the stack overflow that libFuzzer stalled on, and
+why AFL++ found the stack overflow that libFuzzer stalled on,
+`docs/fuzzer-comparison.md` measures it over 32 controlled trials, and
 `docs/hardening.md` shows the fix holding under a fresh campaign.
 
 ## Requirements

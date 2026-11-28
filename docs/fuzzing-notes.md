@@ -7,45 +7,50 @@ strategy, not the target.
 
 ## What each campaign found
 
-In matched runs over the vulnerable build with the same seed corpus and
-dictionary:
+Measured over 10 trials per fuzzer of 10 minutes on one core, with matched compiler,
+sanitizers, seeds, dictionary and length limit. Full method and statistics are in
+[fuzzer-comparison.md](fuzzer-comparison.md).
 
-| Bug | libFuzzer | AFL++ |
+| Bug | libFuzzer triggered | AFL++ triggered |
 |-----|-----------|-------|
-| 1, stack overflow, `cmd_auth`      | stalls | found |
-| 2, integer into heap, `cmd_write`  | found  | found |
-| 3, off by one, `cmd_cfg`           | found  | found |
-| 4, format string, `cmd_log`        | found  | found |
-| bonus, UBSAN negative shift, `hexdecode` | not seen | found |
+| 1, stack overflow, `cmd_auth`      | 0/10  | 10/10, median 2.7 s |
+| 2, integer into heap, `cmd_write`  | 10/10 | 10/10 |
+| 3, off by one, `cmd_cfg`           | 10/10 | 10/10 |
+| 4, format string, `cmd_log`        | 10/10 | 10/10 |
+| bonus, UBSAN negative shift, `hexdecode` | every trial | every trial |
 
-In a 60 second AFL++ run I measured two dozen unique crashing inputs saved, which
-triage down to the planted bugs plus the unplanted UBSAN finding. libFuzzer in a comparable run
-harvested bugs 2, 3, and 4 across thousands of crash files, which `triage.sh`
-buckets down to the three distinct roots, and did not reach bug 1.
+Raw crash files are not a fair score. libFuzzer saved a median of 19,490 per trial,
+because it keeps every crashing input. AFL++ saved 29, because it keeps a crash only
+when it adds a new edge to its crash bitmap. That rule also made AFL++ discard real
+bugs: it triggered bug 1 in 10/10 trials but saved a reproducing file in only 6/10.
 
 ## Why libFuzzer stalled on the stack overflow
 
-libFuzzer is coverage guided. It keeps an input only when it unlocks new edges.
-Reaching `cmd_auth` needs just `AUTH x`, and that short line already covers the
-`strcpy` edge. Growing the argument from 6 bytes toward 64 produces no new
-coverage until it actually overflows, so there is no gradient telling libFuzzer
-to make the argument longer. It explores other commands instead. Length triggered
-overflows with no intermediate coverage signal are a known libFuzzer blind spot.
+Reaching `cmd_auth` needs just `AUTH x`, and growing the argument from 46 bytes (the
+longest seed) to the 64 that overflow `token[64]` adds no new coverage. That makes the
+length schedule the deciding factor. libFuzzer's `-len_control` raises its mutation
+length cap only after about `100 * log2(cap)` executions with no new coverage.
 
-Things that help libFuzzer here, and are set up in the repo:
+In `-fork` mode every job is a fresh process that starts the schedule over. On this
+target a job lasts a median of 33 executions before a crash ends it, so the cap never
+gets from 46 to 69 bytes. libFuzzer's largest corpus input stayed at exactly 46 bytes
+in every trial.
 
-- a longer non crashing seed, `AUTH` followed by 40 bytes, to give mutation a
-  starting length,
-- `-max_len` raised so the length cap is not the limiter,
-- `-dict=fuzz/dict/firmware.dict` so command tokens appear intact.
+The ablations confirm it:
 
-Even with those, AFL++ is better suited to this specific bug.
+- With `-len_control=0`, libFuzzer triggers bug 1 in 4/4 trials, in under a second.
+- With a seed one byte short of the bug, it still fails 4/4 trials. One cap raise needs
+  about 600 quiet executions, and 98.7% of its jobs are shorter than that.
+
+`-max_len` is not the limiter; it was already 4096. Details and source citations are
+in [fuzzer-comparison.md](fuzzer-comparison.md).
 
 ## Why AFL++ found it
 
 AFL++'s havoc and splice stages mutate length aggressively and independently of
 coverage: inserting repeated bytes, splicing two queue entries, extending blocks.
-It grew `AUTH` lines well past 64 bytes and tripped the overflow quickly.
+Its largest queue entry was a median of 260 bytes after 15 s, and it tripped the
+overflow at a median of 2.7 s.
 Different search strategy, different reachable bug set.
 
 ## The lesson, and the Evo-Fuzz tie in
