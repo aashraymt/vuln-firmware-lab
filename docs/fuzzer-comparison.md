@@ -13,8 +13,8 @@ and the scripts are in `experiment/`.
 
 In earlier ad hoc runs libFuzzer kept finding bugs 2, 3 and 4 and never bug 1. One run
 of each fuzzer cannot tell "slower" from "never", or a real difference from luck. So I
-re-ran the comparison the way a fuzzing evaluation should be run (Klees et al.,
-"Evaluating Fuzz Testing", CCS 2018):
+re-ran the comparison the way a fuzzing evaluation should be run (Klees et al.
+2018, "Evaluating Fuzz Testing"):
 
 - matched setups,
 - repeated trials,
@@ -22,9 +22,11 @@ re-ran the comparison the way a fuzzing evaluation should be run (Klees et al.,
 - a statistical test with an effect size,
 - an ablation for any causal claim.
 
+Full citations for the works named on this page are in [references.md](references.md).
+
 ## Setup
 
-Both fuzzers used the same values for everything I could hold equal:
+Both fuzzers (libFuzzer and AFL++, Fioraldi et al. 2020) used the same values for everything I could hold equal:
 
 | Parameter | Both fuzzers |
 |---|---|
@@ -63,7 +65,7 @@ already covered, because the overflow happens inside the ASAN `strcpy` intercept
 which has no edges of its own. So AFL++ often triggers bug 1 and throws the input away.
 
 To count what each fuzzer actually reached, I added a Magma-style trigger oracle
-(`experiment/oracle.c`):
+(Hazimeh et al. 2020; `experiment/oracle.c`):
 
 - It wraps the four handlers at link time (`-Wl,--wrap`) and records the first input
   that meets each bug's exact trigger condition. For example, bug 1 is
@@ -86,9 +88,10 @@ the full replay, with 99.98% agreement.
 ## Results
 
 Ten trials per fuzzer, 600 s each, one core. Times are seconds to first find, with
-"not found" censored at 600 s. Mann-Whitney U is two-sided and exact, by complete
-enumeration of every split. A12 is the probability that an AFL++ trial finds the bug
-sooner than a libFuzzer trial. Holm correction is applied across the four bugs.
+"not found" censored at 600 s. Mann-Whitney U (Mann and Whitney 1947) is two-sided and exact, by complete
+enumeration of every split. A12 (Vargha and Delaney 2000; recommended for randomized
+algorithms by Arcuri and Briand 2011) is the probability that an AFL++ trial finds the bug
+sooner than a libFuzzer trial. Holm correction (Holm 1979) is applied across the four bugs.
 
 **Triggered**
 
@@ -214,3 +217,7 @@ are in `experiment/results/`:
 - `trials.csv`: one row per trial,
 - `results.md`: the full tables,
 - `results.json`.
+
+## Related docs
+
+Previous: [fuzzing notes](fuzzing-notes.md). Next: [hardening](hardening.md). Experiment scripts: [experiment/README.md](../experiment/README.md). Citations: [references.md](references.md).

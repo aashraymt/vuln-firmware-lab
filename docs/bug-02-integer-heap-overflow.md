@@ -1,5 +1,16 @@
 # BUG 2: integer overflow into heap overflow in cmd_write (CWE-190 into CWE-787)
 
+`cmd_write` multiplies a count in 32 bit arithmetic, allocates the wrapped size, and then copies a length taken from the payload instead.
+
+## At a glance
+
+| Item | Detail |
+|---|---|
+| Component | `cmd_write` (and `hexdecode`) in `firmware/commands.c` |
+| CWE | CWE-190 into CWE-787 |
+| How found | libFuzzer and AFL++ |
+| Exploited | No |
+
 ## Root cause
 
 ```c
@@ -24,7 +35,7 @@ Two defects compound.
    2`, not by `alloc_size`. A short allocation and a long payload collide on the
    heap.
 
-## At the assembly level
+### At the assembly level
 
 ```
 cmd_write:
@@ -42,7 +53,9 @@ cmd_write:
 The `shl $0x3,%eax`, a multiply by 8 on a 32 bit register, is the overflow: the
 high bits that would make the value large are discarded.
 
-## Two paths to the crash
+## Trigger
+
+Two paths reach the crash.
 
 - The designed integer overflow path,
   `tests/repro/bug2_int_heap_overflow.bin`: `WRITE 0x20000001 <64 hex bytes>`,
@@ -55,7 +68,9 @@ high bits that would make the value large are discarded.
   had in mind, which is a useful reminder about assuming you know how your own
   bug will be triggered.
 
-## Sanitizer evidence
+## Evidence
+
+Sanitizer trace:
 
 ```
 ==...==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x502000000018
@@ -66,19 +81,25 @@ high bits that would make the value large are discarded.
 
 The write faults inside `hexdecode`, the innermost frame, which is correct,
 because that is where the bytes land. Full trace in
-`docs/evidence/bug2_int_heap_overflow.asan.txt`.
+[`docs/evidence/bug2_int_heap_overflow.asan.txt`](evidence/bug2_int_heap_overflow.asan.txt).
 
-## The unplanted bonus finding
+### The unplanted bonus finding
 
 AFL++ surfaced a second defect on this path that I did not plant: a UBSAN "left
 shift of negative value" in `hexdecode` when it is fed non hex characters. The
 decoder computed a nibble by subtracting from a character without checking it was
 a hex digit, so a byte below `'0'` produced a negative value that was then left
-shifted. The reproducer is `docs/evidence/afl_bonus_ubsan_shift.bin`. Real
+shifted. The reproducer is [`docs/evidence/afl_bonus_ubsan_shift.bin`](evidence/afl_bonus_ubsan_shift.bin). Real
 fuzzing finds bugs you did not design, and the hardened decoder validates every
 nibble, which removes this as a side effect of the main fix.
 
-## The fix
+## Impact
+
+A heap buffer overflow whose length is set by the payload, with attacker chosen
+bytes including `0x00`. I did not exploit it. [nx-and-rop.md](nx-and-rop.md)
+names it as the place to stage a full ROP chain.
+
+## Fix
 
 Do the size arithmetic in a width that cannot wrap, cap the count, and tie the
 copy length to the allocation:
@@ -104,3 +125,7 @@ void cmd_write(const char *count_str, const char *hexdata)
 `declen`, is the single most important change. This is `cmd_write` in
 `firmware/commands_fixed.c`, and [hardening.md](hardening.md) shows both
 reproducers handled cleanly by the fixed build.
+
+## Related docs
+
+[Threat model](threat-model.md), [NX and ROP](nx-and-rop.md), [hardening](hardening.md). Previous: [BUG 1](bug-01-stack-overflow.md). Next: [BUG 3](bug-03-off-by-one.md).

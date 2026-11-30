@@ -1,5 +1,7 @@
 # Reproducing everything
 
+This page covers the environment, the commands and the expected output needed to reproduce every result in the lab.
+
 Every claim in this lab is meant to be reproducible from a clean checkout on a
 Linux host. This page lists the exact environment, the commands, and the output
 to expect, including the two environment quirks that otherwise cost time.
@@ -122,3 +124,7 @@ builds and asserts each reproducer trips its sanitizer finding, which is
 deterministic. The exploit runs in a separate non gating job, because the return
 address scan depends on the runner's stack layout and should report rather than
 block a green build.
+
+## Related docs
+
+Previous: [hardening](hardening.md). Next: [references](references.md). The experiment scripts are described in [experiment/README.md](../experiment/README.md).

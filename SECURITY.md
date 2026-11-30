@@ -47,3 +47,7 @@ The lab is developed and verified on Linux (Ubuntu/Kali, x86-64) with
 `clang` + `compiler-rt`, `gcc`, `gdb`, `AFL++`, and `python3` + `setarch`.
 `make verify` is the end-to-end self-check and should end with
 `ALL CHECKS PASSED`.
+
+## Related docs
+
+[README](README.md) for the lab itself and [docs/reproducing.md](docs/reproducing.md) for the environment.

@@ -1,5 +1,7 @@
 # Fuzzing notes: libFuzzer versus AFL++, and why it matters here
 
+This page is the short narrative of what libFuzzer and AFL++ each found on this target and why; the controlled measurement behind it is in [fuzzer-comparison.md](fuzzer-comparison.md).
+
 Both fuzzers drive the same entry point, `fw_feed()`, through thin harnesses
 (`fuzz/harness_libfuzzer.c`, `fuzz/harness_afl.c`). Same code under test, same
 seeds, same dictionary. So the difference in what they found is about the search
@@ -9,7 +11,10 @@ strategy, not the target.
 
 Measured over 10 trials per fuzzer of 10 minutes on one core, with matched compiler,
 sanitizers, seeds, dictionary and length limit. Full method and statistics are in
-[fuzzer-comparison.md](fuzzer-comparison.md).
+[fuzzer-comparison.md](fuzzer-comparison.md). The design follows the
+recommendations of Klees et al. (2018): repeated trials, matched setups and
+ground-truth bugs, with a Magma-style trigger oracle after Hazimeh et al.
+(2020). Full citations are in [references.md](references.md).
 
 | Bug | libFuzzer triggered | AFL++ triggered |
 |-----|-----------|-------|
@@ -78,3 +83,7 @@ for c in build/afl_out/default/crashes/id:*; do ./build/target_asan < "$c"; done
 
 The same harness over the hardened handlers finds nothing in the same budget.
 That contrast, two dozen crashes versus 0, is the subject of [hardening.md](hardening.md).
+
+## Related docs
+
+Previous: [NX and ROP](nx-and-rop.md). Next: [fuzzer comparison](fuzzer-comparison.md). Also [BUG 1](bug-01-stack-overflow.md), [hardening](hardening.md) and [references](references.md).

@@ -77,8 +77,9 @@ A single return address survives this. A user space code or libc address is
 small enough that its top two bytes are `0x00`. I write only the low six bytes;
 `strcpy` supplies the seventh byte as its terminating NUL, and the eighth byte
 on the stack was already `0x00` from the original saved return address. The
-reconstructed value is correct. That is the trick the main exploit uses and it
-is why the return address must be the last thing in the payload.
+reconstructed value is correct. This is the same trick as step 3 of the
+[exploit walkthrough](exploit-walkthrough.md), and it is why the return address
+must be the last thing in the payload.
 
 A chain does not survive it. To place a second value at the next stack slot, the
 bytes of the first value, the saved return address, must all be non terminating,
@@ -120,3 +121,7 @@ stack, outright. It does not make a memory corruption bug safe, because control
 of the return address remains and ROP exists. The correct conclusion is the one
 the [hardening](hardening.md) page acts on: NX is worth having, and it is defense
 in depth on top of fixing the bug, not a substitute for fixing the bug.
+
+## Related docs
+
+Previous: [exploit walkthrough](exploit-walkthrough.md). Next: [fuzzing notes](fuzzing-notes.md). The `WRITE` staging idea uses [BUG 2](bug-02-integer-heap-overflow.md) and the leak uses [BUG 4](bug-04-format-string.md).

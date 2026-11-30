@@ -1,5 +1,16 @@
 # BUG 4: uncontrolled format string in cmd_log (CWE-134)
 
+`cmd_log` passes the user's message straight to `printf` as the format string, so conversion specifiers in the input are interpreted.
+
+## At a glance
+
+| Item | Detail |
+|---|---|
+| Component | `cmd_log` in `firmware/commands.c` |
+| CWE | CWE-134 (use of externally-controlled format string) |
+| How found | libFuzzer and AFL++ (the first bug both reported) |
+| Exploited | No |
+
 ## Root cause
 
 ```c
@@ -21,12 +32,7 @@ conversion specifier in the input is interpreted:
   glibc with FORTIFY, `%n` in a writable format is often rejected, but the read
   primitives above are enough to crash and to leak.
 
-The leak primitive is not just a crash generator. It is the natural information
-disclosure an attacker would use to defeat ASLR, which is why
-[nx-and-rop.md](nx-and-rop.md) points at this handler as the leak step in a real
-NX bypass.
-
-## At the assembly level
+### At the assembly level
 
 ```
 cmd_log:
@@ -42,16 +48,17 @@ cmd_log:
 `rdi`, the format argument, is the raw user string, and no fixed `"%s"` format is
 supplied. Compiling with `-Wformat-security` warns about exactly this line.
 
-## Minimal crashing input
+## Trigger
 
 ```
 LOG %s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s%s
 ```
 
 `tests/repro/bug4_format_string.bin`. Enough `%s` specifiers eventually hit a
-stack slot that is not a valid pointer, and the dereference faults.
+stack slot that is not a valid pointer, and the dereference faults. The fuzzer
+found this one quickly, helped by the `%s` and `%n` tokens in the dictionary.
 
-## Sanitizer evidence
+## Evidence
 
 ```
 ==...==ERROR: AddressSanitizer: SEGV on unknown address 0x7fffffffffff
@@ -60,11 +67,16 @@ stack slot that is not a valid pointer, and the dereference faults.
   #5 main          firmware/firmware.c:116:26
 ```
 
-Full trace in `docs/evidence/bug4_format_string.asan.txt`. The fuzzer found this
-one quickly, helped by the `%s` and `%n` tokens in the dictionary. It was the
-first bug both libFuzzer and AFL++ reported.
+Full trace in [`docs/evidence/bug4_format_string.asan.txt`](evidence/bug4_format_string.asan.txt).
 
-## The fix
+## Impact
+
+The leak primitive is not just a crash generator. It is the natural information
+disclosure an attacker would use to defeat ASLR, which is why
+[nx-and-rop.md](nx-and-rop.md) points at this handler as the leak step in a real
+NX bypass. I did not exploit it.
+
+## Fix
 
 Never pass user data as a format string. Supply a constant format and make the
 user data an argument:
@@ -80,3 +92,7 @@ void cmd_log(const char *msg)
 failure, which is the cheapest place to catch it. This is `cmd_log` in
 `firmware/commands_fixed.c`; [hardening.md](hardening.md) shows the same input
 printed literally by the fixed build instead of being interpreted.
+
+## Related docs
+
+[NX and ROP](nx-and-rop.md), [hardening](hardening.md). Previous: [BUG 3](bug-03-off-by-one.md). Next: [exploit walkthrough](exploit-walkthrough.md).

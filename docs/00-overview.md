@@ -1,5 +1,7 @@
 # Vuln-Firmware Lab: fuzzing and exploiting a UART command parser
 
+This page is the project overview: what the target is, the four planted bugs, the main fuzzing result, and how the offense and defense halves fit together. Each topic links out to its own page.
+
 ## Summary
 
 I built a small C "device" that speaks a line based command protocol over what
@@ -81,6 +83,8 @@ level, the minimal crashing input, the sanitizer trace, and the fix:
 
 ## The result worth remembering
 
+The measured version of this is in [fuzzer-comparison.md](fuzzer-comparison.md).
+
 The non obvious thing I learned is that the two fuzzers found different bug
 sets from the same harness, seeds, and dictionary, and the difference is the
 search strategy, not the target.
@@ -144,3 +148,7 @@ make nx-demo        # NX blocks the shellcode but not RIP control
 3. Write the heap staged ROP and stack pivot that reaches code execution under
    NX on this target, which [nx-and-rop.md](nx-and-rop.md) specifies but does
    not yet implement.
+
+## Related docs
+
+Next: [threat-model.md](threat-model.md). Also see [exploit-walkthrough.md](exploit-walkthrough.md), [fuzzing-notes.md](fuzzing-notes.md), [hardening.md](hardening.md), [reproducing.md](reproducing.md) and [references.md](references.md).

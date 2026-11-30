@@ -89,3 +89,7 @@ The sanitizer builds detect the bugs. The `target_exploit` build, with hardening
 deliberately stripped, is where the stack smash is weaponized. The
 `target_exploit_nx` build turns one mitigation back on to show what it changes.
 The `target_fixed` build is the defense.
+
+## Related docs
+
+Previous: [overview](00-overview.md). Next: [BUG 1](bug-01-stack-overflow.md). The bad character argument is developed in [nx-and-rop.md](nx-and-rop.md).

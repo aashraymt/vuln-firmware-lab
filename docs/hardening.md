@@ -136,3 +136,7 @@ this evidence shows the other half on the same target: a specific weakness, a
 specific fix, and a fresh campaign confirming the fix holds. Finding the bug,
 exploiting it, and proving the repair is the whole loop, shown end to end on one
 codebase.
+
+## Related docs
+
+Per-bug root causes and fixes: [BUG 1](bug-01-stack-overflow.md), [BUG 2](bug-02-integer-heap-overflow.md), [BUG 3](bug-03-off-by-one.md), [BUG 4](bug-04-format-string.md). Previous: [fuzzer comparison](fuzzer-comparison.md). Next: [reproducing](reproducing.md).

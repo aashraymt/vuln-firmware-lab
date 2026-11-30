@@ -2,18 +2,7 @@
 
 [![ci](https://github.com/aashraymt/vuln-firmware-lab/actions/workflows/ci.yml/badge.svg)](https://github.com/aashraymt/vuln-firmware-lab/actions/workflows/ci.yml)
 
-A deliberately vulnerable firmware style target and the offensive and defensive
-tooling that breaks it and then fixes it, end to end: plant the bugs, fuzz them
-out, triage the crashes, weaponize one into a shell, write the fix, and prove
-the fix holds under the same fuzzing that found the bug.
-
-The target is a small C device that speaks a line oriented command protocol over
-what would be a UART, the same shape as an embedded target. It carries four independent, documented memory safety bugs. The
-offensive side harnesses it under libFuzzer and AFL++, triages the crashes back
-to root cause, and turns the stack overflow into a working `ret2shellcode`
-exploit that pops `/bin/sh`. The defensive side re links the same firmware
-against a hardened set of handlers and demonstrates that a fresh campaign finds
-nothing.
+Vuln-Firmware Lab is a deliberately vulnerable firmware style target plus the offensive and defensive tooling that breaks it and then fixes it, end to end: plant the bugs, fuzz them out, triage the crashes, weaponize one into a shell, write the fix, and prove the fix holds under the same fuzzing that found the bug. The target is a small C device that speaks a line oriented command protocol over what would be a UART, the same shape as an embedded target. It carries four independent, documented memory safety bugs. The offensive side harnesses it under libFuzzer and AFL++, triages the crashes back to root cause, and turns the stack overflow into a working `ret2shellcode` exploit that pops `/bin/sh`. The defensive side re links the same firmware against a hardened set of handlers and demonstrates that a fresh campaign finds nothing.
 
 > This is a training target. Every bug is intentional and lives behind the `BUG
 > N` comments in `firmware/commands.c`. Nothing here is meant to run anywhere
@@ -53,9 +42,11 @@ level, the crashing input, the sanitizer trace, and the fix.
 
 ## Experiment: on this target, why libFuzzer in fork mode missed the stack overflow AFL++ found
 
+On this target, libFuzzer in fork mode never triggered BUG 1 while AFL++ triggered it in every trial. I ran a controlled experiment to find out why.
+
 **Question.** In early runs libFuzzer found B2, B3 and B4 but never B1 (the stack overflow), while AFL++ found all four. Was that luck, or can it be explained?
 
-**Setup.** 10 trials of 10 minutes on one core per fuzzer. Compiler, sanitizers, seeds, dictionary and length limit were matched; the remaining differences, such as fork mode vs persistent mode, are listed in the write-up. Bugs were counted with a ground-truth trigger oracle, not raw crash files.
+**Setup.** 10 trials of 10 minutes on one core per fuzzer. Compiler, sanitizers, seeds, dictionary and length limit were matched; the remaining differences, such as fork mode vs persistent mode, are listed in the write-up. Bugs were counted with a ground-truth trigger oracle (Magma-style, after Hazimeh et al. 2020), not raw crash files, and the design follows Klees et al. (2018). Citations are in [docs/references.md](docs/references.md).
 
 | Bug | libFuzzer triggered | AFL++ triggered |
 |---|---|---|
@@ -64,12 +55,12 @@ level, the crashing input, the sanitizer trace, and the fix.
 | B3 | 10/10 | 10/10 |
 | B4 | 10/10 | 10/10 |
 
-B1 time to trigger (AFL++): median 2.7 s. Fisher exact p = 1.1e-5 uncorrected (Holm-corrected across the four bugs: 4.3e-5).
+B1 time to trigger (AFL++): median 2.7 s. Fisher exact p = 1.1e-5 uncorrected (Holm-corrected across the four bugs: 4.3e-5; Holm 1979).
 
 ### Mechanism (on this target)
 
 - **No coverage signal.** B1 needs an argument of at least 64 bytes, which makes a 69-byte line. The longest seed is 46 bytes, and growing from 46 to 69 bytes earns no new coverage.
-- **The length rule.** libFuzzer caps mutation length at its largest corpus input and raises the cap only after a run of executions with no new coverage (`-len_control`, default 100). One raise needs about 600 such executions; going from 46 to 69 bytes needs about 2,600.
+- **The length rule.** libFuzzer caps mutation length at its largest corpus input and raises the cap only after a run of executions with no new coverage (`-len_control`, default 100). One raise needs about 500 such executions at 46 bytes; going from 46 to 69 bytes needs about 2,600.
 - **Fork mode restarts the count.** Each job is a fresh process, so the count starts over. The median job ran 33 executions before a crash ended it, and 99.9% ran fewer than 2,600.
 - **The observation.** libFuzzer's largest corpus input was exactly 46 bytes in every sample of every trial.
 
@@ -137,9 +128,24 @@ make nx-demo                     # NX blocks the shellcode but not RIP control
 python3 exploit/exploit.py --interactive   # drop into the popped shell
 ```
 
-## Layout
+### Requirements
+
+- `clang` with its sanitizer runtime (`libclang-rt-18-dev` on Ubuntu 24.04)
+- `gcc`, `gdb`, `binutils`
+- `AFL++` (`apt-get install afl++`) for the AFL campaign
+- `python3` and `setarch` (from `util-linux`) for the exploit
+
+Full environment and expected output are in `docs/reproducing.md`.
+
+## Repository layout
 
 ```
+Makefile              build, verify, fuzz, exploit and triage targets
+LICENSE               MIT, with an intentionally vulnerable code notice
+SECURITY.md           scope and reporting guidance
+.gitbook.yaml         publishes docs/ as a GitBook
+.github/workflows/
+  ci.yml              CI: build and verify on every push
 firmware/
   firmware.h          protocol and entry point contract
   firmware.c          parser, dispatch, UART style stdin front end (clean)
@@ -154,6 +160,7 @@ exploit/
   exploit.py          ret2shellcode for BUG 1 (auto scans the return address)
   nx_demo.py          NX blocks shellcode, RIP control survives
   shellcode.asm       documented execve("/bin/sh"), NUL free
+  shellcode.bin       the assembled shellcode bytes
   cyclic.py           De Bruijn pattern helper (offset discovery)
 tests/
   repro/              deterministic one per bug reproducers
@@ -161,45 +168,40 @@ tests/
   verify_fixed.sh     the defensive regression check
 scripts/
   build_all.sh  run_libfuzzer.sh  run_afl.sh  triage.sh
+experiment/
+  README.md           what each experiment script does
+  build.sh  run_trial.sh  run_all.sh  run_extra.sh   build and run the trials
+  oracle.c            ground-truth trigger oracle
+  classify.c  dedup.py  dedup_fast.py  stats.py       classify crashes, compute statistics
+  results/            per-trial data from my run (trials.csv, results.md, results.json)
 docs/
   00-overview.md  threat-model.md  bug-01..04-*.md
   exploit-walkthrough.md  nx-and-rop.md  fuzzing-notes.md
-  hardening.md  reproducing.md
-  evidence/           saved sanitizer traces and fuzzer found reproducers
+  fuzzer-comparison.md  hardening.md  reproducing.md  references.md
+  SUMMARY.md          GitBook table of contents
+  evidence/           saved sanitizer traces, fuzzer found reproducers, proof screenshots
+build/                generated by make build (not tracked)
 ```
 
-## The build variants
-
-One codebase, compiled six ways. This separation is what makes the lab work: the
-sanitizer builds detect the bugs, the exploit builds weaponize them, and the
-fixed build proves the repair.
-
-| Binary               | Flags                                                   | Purpose |
-|----------------------|---------------------------------------------------------|---------|
-| `fuzz_libfuzzer`     | `clang -fsanitize=fuzzer,address,undefined`             | live libFuzzer campaign |
-| `fuzz_afl`           | `afl-clang-fast` with ASAN, persistent mode             | AFL++ campaign |
-| `target_asan`        | `clang -fsanitize=address,undefined -O0`                | deterministic reproduction and triage |
-| `target_exploit`     | `gcc -no-pie -fno-stack-protector -z execstack -O0`     | the ret2shellcode target |
-| `target_exploit_nx`  | `gcc -no-pie -fno-stack-protector -O0` (NX on)          | shows NX blocking shellcode |
-| `target_fixed`       | `clang -fsanitize=address,undefined` on `commands_fixed.c` | proves the fix |
+The six build variants (`fuzz_libfuzzer`, `fuzz_afl`, `target_asan`, `target_exploit`, `target_exploit_nx`, `target_fixed`), with their flags and purposes, are tabulated in [docs/threat-model.md](docs/threat-model.md).
 
 ## Documentation
 
 The `docs/` tree is published as a GitBook (`.gitbook.yaml` and
-`docs/SUMMARY.md`). Start with `docs/00-overview.md` for the full narrative and
-`docs/threat-model.md` for the attack surface. `docs/fuzzing-notes.md` explains
-why AFL++ found the stack overflow that libFuzzer stalled on,
-`docs/fuzzer-comparison.md` measures it over 32 controlled trials, and
-`docs/hardening.md` shows the fix holding under a fresh campaign.
+`docs/SUMMARY.md`). Read it in this order:
 
-## Requirements
+1. [Overview](docs/00-overview.md): the full narrative.
+2. [Threat model](docs/threat-model.md): the attack surface and build variants.
+3. [BUG 1](docs/bug-01-stack-overflow.md), [BUG 2](docs/bug-02-integer-heap-overflow.md), [BUG 3](docs/bug-03-off-by-one.md), [BUG 4](docs/bug-04-format-string.md): one page per bug.
+4. [Exploit walkthrough](docs/exploit-walkthrough.md): stack smash to `/bin/sh`.
+5. [NX and ROP](docs/nx-and-rop.md): what NX stops and the ROP constraint.
+6. [Fuzzing notes](docs/fuzzing-notes.md): why AFL++ found the stack overflow that libFuzzer stalled on.
+7. [Fuzzer comparison](docs/fuzzer-comparison.md): that result measured over 32 controlled trials.
+8. [Hardening](docs/hardening.md): the fix holding under a fresh campaign.
+9. [Reproducing](docs/reproducing.md): environment and expected output.
+10. [References](docs/references.md): the papers and sources this project used.
 
-- `clang` with its sanitizer runtime (`libclang-rt-18-dev` on Ubuntu 24.04)
-- `gcc`, `gdb`, `binutils`
-- `AFL++` (`apt-get install afl++`) for the AFL campaign
-- `python3` and `setarch` (from `util-linux`) for the exploit
-
-Full environment and expected output are in `docs/reproducing.md`.
+Also: [SECURITY.md](SECURITY.md) and [experiment/README.md](experiment/README.md).
 
 ## Security and responsible use
 

@@ -1,8 +1,15 @@
 # BUG 1: stack buffer overflow in cmd_auth (CWE-121)
 
-This is the bug I weaponize into arbitrary code execution. The full exploit is
-in [exploit-walkthrough.md](exploit-walkthrough.md), and what changes when NX is
-turned on is in [nx-and-rop.md](nx-and-rop.md).
+`cmd_auth` copies the `AUTH` argument into a 64 byte stack buffer with `strcpy`, and this is the bug I weaponize into code execution.
+
+## At a glance
+
+| Item | Detail |
+|---|---|
+| Component | `cmd_auth` in `firmware/commands.c` |
+| CWE | CWE-121 (stack-based buffer overflow) |
+| How found | AFL++ (libFuzzer stalled on it) |
+| Exploited | Yes, to a shell |
 
 ## Root cause
 
@@ -20,7 +27,7 @@ void cmd_auth(const char *arg)
 Any argument of 64 bytes or more writes past the buffer, over the saved frame
 pointer and the saved return address.
 
-## At the assembly level
+### At the assembly level
 
 From `objdump -d build/target_exploit`:
 
@@ -52,9 +59,10 @@ offset  0x48  +------------- saved return address (8) --------+   <- target
 I confirmed the 72 byte offset with a De Bruijn pattern rather than by eyeballing
 the frame: feed a unique pattern as the argument, read the four bytes that land
 on the saved return address when `ret` faults, and look them up. The number
-agrees with the frame layout above. Details are in the exploit walk through.
+agrees with the frame layout above. Details are in the
+[exploit walkthrough](exploit-walkthrough.md).
 
-## Minimal crashing input
+## Trigger
 
 ```
 AUTH AAAAAAAA...   (64 or more argument bytes)
@@ -65,7 +73,17 @@ true minimum is 64: at exactly 64 argument bytes, `strcpy` writes the 64
 characters plus a terminating NUL at `token[64]`, which is already one byte out
 of bounds.
 
-## Sanitizer evidence
+AFL++ found it and libFuzzer stalled on it. The overflow produces no new
+coverage until the argument is already long enough to corrupt the frame, so
+libFuzzer's coverage feedback gives it little reason to grow the `AUTH` argument
+toward 64 bytes. AFL++'s havoc and splice stages grow input length aggressively
+regardless of coverage and reached a crashing testcase quickly, with `AUTH`
+lines well past 64 bytes in its queue. The full comparison is in
+[fuzzing-notes.md](fuzzing-notes.md).
+
+## Evidence
+
+Sanitizer trace:
 
 ```
 ==...==ERROR: AddressSanitizer: stack-buffer-overflow on address 0x7f...060
@@ -74,20 +92,18 @@ of bounds.
   #3 main           firmware/firmware.c:116:26
 ```
 
-Full trace in `docs/evidence/bug1_stack_overflow.asan.txt`.
+- Full trace: [`docs/evidence/bug1_stack_overflow.asan.txt`](evidence/bug1_stack_overflow.asan.txt)
+- Fuzzer found reproducer: [`docs/evidence/afl_bug1_stack_overflow.bin`](evidence/afl_bug1_stack_overflow.bin)
+- Curated reproducer: [`tests/repro/bug1_stack_overflow.bin`](../tests/repro/bug1_stack_overflow.bin)
 
-## How the fuzzer found it
+## Impact
 
-AFL++ found it and libFuzzer stalled on it. The overflow produces no new
-coverage until the argument is already long enough to corrupt the frame, so
-libFuzzer's coverage feedback gives it little reason to grow the `AUTH` argument
-toward 64 bytes. AFL++'s havoc and splice stages grow input length aggressively
-regardless of coverage and reached a crashing testcase quickly, with `AUTH`
-lines well past 64 bytes in its queue. The fuzzer found reproducer is
-`docs/evidence/afl_bug1_stack_overflow.bin`, and the full comparison is in
-[fuzzing-notes.md](fuzzing-notes.md).
+Control of the saved return address, which is control flow of the process. The
+exploit turns it into `execve("/bin/sh")` on the build with the stack
+protector, PIE and NX removed ([exploit-walkthrough.md](exploit-walkthrough.md)),
+and RIP control survives when NX is turned back on ([nx-and-rop.md](nx-and-rop.md)).
 
-## The fix
+## Fix
 
 Bound the copy to the destination and reject an oversized token rather than
 silently truncating it, so a caller cannot smuggle data past the limit:
@@ -112,3 +128,7 @@ that would have blunted this independently: a stack canary
 (`-fstack-protector-strong`), a non executable stack (shown in
 [nx-and-rop.md](nx-and-rop.md)), and PIE with ASLR to randomize the addresses
 the exploit relies on.
+
+## Related docs
+
+[Exploit walkthrough](exploit-walkthrough.md), [NX and ROP](nx-and-rop.md), [fuzzing notes](fuzzing-notes.md), [hardening](hardening.md). Next bug: [BUG 2](bug-02-integer-heap-overflow.md).

@@ -14,3 +14,7 @@ Scripts and results for the controlled libFuzzer vs AFL++ comparison. The write-
 | `classify.c`, `dedup_fast.py` | Fast classification of every crash file plus ASAN confirmation |
 | `stats.py` | Fisher, exact Mann-Whitney, A12, Holm; writes `results.md` and `results.json` |
 | `results/` | Output of my run: 32 trials of 600 s |
+
+## Related docs
+
+Write-up and method: [docs/fuzzer-comparison.md](../docs/fuzzer-comparison.md). Citations: [docs/references.md](../docs/references.md). Back to the [repository README](../README.md).
