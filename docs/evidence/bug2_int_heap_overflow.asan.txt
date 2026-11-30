@@ -1,25 +1,25 @@
 =================================================================
 ==2222==ERROR: AddressSanitizer: heap-buffer-overflow on address 0x502000000018 at pc 0x557b76d6af46 bp 0x7ffea5e51070 sp 0x7ffea5e51068
 WRITE of size 1 at 0x502000000018 thread T0
-    #0 0x557b76d6af45 in hexdecode /home/claude/vuln-firmware-lab/firmware/commands.c:68:18
-    #1 0x557b76d6a8b3 in cmd_write /home/claude/vuln-firmware-lab/firmware/commands.c:98:22
-    #2 0x557b76d69065 in fw_handle_line /home/claude/vuln-firmware-lab/firmware/firmware.c:60:9
-    #3 0x557b76d6a234 in main /home/claude/vuln-firmware-lab/firmware/firmware.c:116:26
+    #0 0x557b76d6af45 in hexdecode firmware/commands.c:68:18
+    #1 0x557b76d6a8b3 in cmd_write firmware/commands.c:98:22
+    #2 0x557b76d69065 in fw_handle_line firmware/firmware.c:60:9
+    #3 0x557b76d6a234 in main firmware/firmware.c:116:26
     #4 0x7f107b22a1c9 in __libc_start_call_main csu/../sysdeps/nptl/libc_start_call_main.h:58:16
     #5 0x7f107b22a28a in __libc_start_main csu/../csu/libc-start.c:360:3
-    #6 0x557b76c8f364 in _start (/home/claude/vuln-firmware-lab/build/target_asan+0x2d364) (BuildId: 01ec14361a0fca2ae99f99fd1e4e17f252f11b34)
+    #6 0x557b76c8f364 in _start (build/target_asan+0x2d364) (BuildId: 01ec14361a0fca2ae99f99fd1e4e17f252f11b34)
 
 0x502000000018 is located 0 bytes after 8-byte region [0x502000000010,0x502000000018)
 allocated by thread T0 here:
-    #0 0x557b76d2a1b3 in malloc (/home/claude/vuln-firmware-lab/build/target_asan+0xc81b3) (BuildId: 01ec14361a0fca2ae99f99fd1e4e17f252f11b34)
-    #1 0x557b76d6a81e in cmd_write /home/claude/vuln-firmware-lab/firmware/commands.c:90:34
-    #2 0x557b76d69065 in fw_handle_line /home/claude/vuln-firmware-lab/firmware/firmware.c:60:9
-    #3 0x557b76d6a234 in main /home/claude/vuln-firmware-lab/firmware/firmware.c:116:26
+    #0 0x557b76d2a1b3 in malloc (build/target_asan+0xc81b3) (BuildId: 01ec14361a0fca2ae99f99fd1e4e17f252f11b34)
+    #1 0x557b76d6a81e in cmd_write firmware/commands.c:90:34
+    #2 0x557b76d69065 in fw_handle_line firmware/firmware.c:60:9
+    #3 0x557b76d6a234 in main firmware/firmware.c:116:26
     #4 0x7f107b22a1c9 in __libc_start_call_main csu/../sysdeps/nptl/libc_start_call_main.h:58:16
     #5 0x7f107b22a28a in __libc_start_main csu/../csu/libc-start.c:360:3
-    #6 0x557b76c8f364 in _start (/home/claude/vuln-firmware-lab/build/target_asan+0x2d364) (BuildId: 01ec14361a0fca2ae99f99fd1e4e17f252f11b34)
+    #6 0x557b76c8f364 in _start (build/target_asan+0x2d364) (BuildId: 01ec14361a0fca2ae99f99fd1e4e17f252f11b34)
 
-SUMMARY: AddressSanitizer: heap-buffer-overflow /home/claude/vuln-firmware-lab/firmware/commands.c:68:18 in hexdecode
+SUMMARY: AddressSanitizer: heap-buffer-overflow firmware/commands.c:68:18 in hexdecode
 Shadow bytes around the buggy address:
   0x501ffffffd80: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
   0x501ffffffe00: 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00
